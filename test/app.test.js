@@ -69,6 +69,7 @@ test('student login: one phone, one computer, one at a time', async () => {
   const phone = browser(PHONE), pc = browser(), friend = browser(PHONE);
   await phone('/signup', { name: 'Asha <b>K</b>', email: 'asha@test.in', phone: '9876543210' });
   stu = (await one(`SELECT id FROM users WHERE email='asha@test.in'`)).id;
+  await phone('/login', { email: 'asha@test.in' });
   assert.match((await phone('/login/code', { code: '000000' })).to, /wrong or has expired/);
   assert.equal((await login(phone, 'asha@test.in')).to, '/');
   const home = await phone('/');
@@ -206,6 +207,23 @@ test('doubts and blocking', async () => {
 test('every staff page opens', async () => {
   const k = await one('SELECT id FROM questions LIMIT 1');
   for (const p of ['', '/courses', `/courses/${course}`, `/classes/${yt}`, `/classes/new?subject=${subject}`, '/questions', '/questions?status=approved&find=one', '/questions/new', '/questions/import', `/questions/${k.id}`, '/tests', '/tests/new', `/tests/${tid}`, `/tests/${tid}/results`, `/tests/${tid}/results?csv=1`, '/papers', '/papers/new', '/papers/1', '/doubts', '/students', `/students/${stu}`, '/team']) assert.equal((await admin(`/staff${p}`)).status, 200, p);
+});
+test('student logs in with a temporary password until email is connected', async () => {
+  const b = browser(PHONE);
+  assert.match((await b('/signup', { name: 'Temp Student', email: 'temp@test.in', phone: '9876500000' })).to, /Ask SocioMatrix for your password/);
+  const u = await one(`SELECT id FROM users WHERE email='temp@test.in'`);
+  assert.match((await b('/login/password', { email: 'temp@test.in', password: '' })).to, /Wrong email/);
+  assert.equal((await faculty(`/staff/students/${u.id}/password`, {})).to, '/staff');
+  const make = async () => (await admin(`/staff/students/${u.id}/password`, {})).text.match(/class="score">([^<]+)</)[1];
+  const pw = await make();
+  assert.equal((await b('/login/password', { email: 'temp@test.in', password: pw })).to, '/');
+  assert.equal((await b('/')).status, 200);
+  assert.match((await b('/staff/login', { email: 'temp@test.in', password: pw })).to, /Wrong email/);
+  await make();
+  assert.match((await b('/')).to, /login/);
+  assert.match((await b('/login/password', { email: 'temp@test.in', password: pw })).to, /Wrong email/);
+  process.env.SMTP_HOST = 'x';
+  try { assert.match((await b('/login/password', { email: 'temp@test.in', password: await one('SELECT 1 a').then(() => pw) })).to, /code sent/); } finally { delete process.env.SMTP_HOST; }
 });
 test('demo student can be added, used and removed', async () => {
   await admin('/staff/demo', {}); await admin('/staff/demo', {});
