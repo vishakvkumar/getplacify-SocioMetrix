@@ -329,10 +329,12 @@ body.plain main > .flash { margin: 0; border-radius: 0; padding-inline: clamp(1.
 .door-form .acts form { margin: 0; flex: 1; }
 .code { font-size: 1.75rem; letter-spacing: .3em; font-weight: 600; }
 .by { margin: 0; color: var(--text); font-size: .9375rem; }
-.by a { display: inline-flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; text-decoration: none; padding: .35rem 0; }
-.by span { text-decoration: underline; text-underline-offset: .2em; }
-body.app .by { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); max-width: none; }
-div.choose:has(.by) { padding-bottom: 2.5rem; }
+.by a { display: inline-flex; gap: .5rem; align-items: center; text-decoration: none; padding: .35rem 0; }
+body.app main { display: flex; flex-direction: column; }
+main > .head + section > h2 { margin-top: .5rem; }
+body.app main > .by { margin-top: auto; padding-top: 3rem; }
+body.app .by a, .choose ~ .by a { display: flex; justify-content: center; border-top: 1px solid var(--line); padding: 1.1rem 0; }
+.choose ~ .by { max-width: 66.5rem; margin: 0 auto; padding: 0 1.25rem; }
 .by img { height: 1.6rem; width: auto; }
 
 @media (min-width: 961px) {
@@ -352,7 +354,7 @@ div.choose:has(.by) { padding-bottom: 2.5rem; }
   .me a:hover { background: rgb(255 255 255 / .1); }
   .me a > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .me small { display: block; color: #d3bfe8; }
-  body.app main { padding: 2rem clamp(1.5rem, 3.5vw, 3rem) 4rem; width: 100%; max-width: 82rem; }
+  body.app main { padding: 2rem clamp(1.5rem, 3.5vw, 3rem) .5rem; width: 100%; max-width: 82rem; }
 }
 /* The meeting demo */
 .demo { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; background: var(--gold); color: var(--deep); padding: .15rem 1rem; font-size: .9375rem; }
@@ -377,14 +379,15 @@ button.item:hover { background: var(--mist); }
   .me { display: flex; align-items: center; gap: .25rem; }
   .me a > span:last-child { display: none; }
   .me .ini { width: 2.25rem; height: 2.25rem; }
-  body.app main { padding: 1.25rem 1rem 3rem; }
+  body.app main { padding: 1.25rem 1rem .5rem; min-height: calc(100vh - 4rem); }
+  body.app.has-demo main { min-height: calc(100vh - 6.75rem); }
   /* Students: the menu sits at the bottom, as in a phone app. Staff have more pages, so theirs slides sideways. */
   body.student nav { position: fixed; z-index: 5; inset: auto 0 0; background: #fff; color: var(--text); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom); }
   body.student nav a { display: grid; justify-items: center; gap: .15rem; padding: .55rem 0 .5rem; font-size: .8125rem; font-weight: 500; }
   body.student nav a .ico { width: 3.25rem; height: 1.75rem; padding: .25rem 0; border-radius: 99px; }
   body.student nav a[aria-current] { color: var(--deep); font-weight: 600; }
   body.student nav a[aria-current] .ico { background: var(--gold); }
-  body.student main { padding-bottom: 7rem; }
+  body.student main { padding-bottom: 5rem; }
   body.staff nav { order: 3; width: calc(100% + 2rem); margin: .5rem -1rem -.6rem; padding: 0 .75rem .6rem; display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; }
   body.staff nav a { display: flex; gap: .45rem; align-items: center; padding: .5rem .75rem; border-radius: 8px; white-space: nowrap; font-weight: 500; }
   body.staff nav a[aria-current] { background: var(--gold); color: var(--deep); }
