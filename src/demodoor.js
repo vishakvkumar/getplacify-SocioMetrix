@@ -2,7 +2,7 @@
 import express from 'express';
 import { sha } from './crypto.js';
 import { q } from './db.js';
-import { html, page, initials, icon } from './html.js';
+import { html, page, initials, icon, poweredBy } from './html.js';
 import { loadUser, signInStudent, signInStaff, refuse } from './auth.js';
 import { people, demoLink, personId } from './demosite.js';
 
@@ -25,7 +25,7 @@ door.get(['/login', '/staff/login'], (req, res, next) => {
   if (req.query.form) return next();
   const part = (title, role) => html`<h2>${title}</h2><ul class="rows">${people.filter((p) => (p[2] === 'student') === (role === 'student')).map(([k, name, , about]) => html`<li><form method="post" action="/enter/${k}"><button class="item">${initials(name)}<span><b>${name}</b><small>${about}</small></span>${icon('next')}</button></form></li>`)}</ul>`;
   res.send(page(req, { title: 'Demo', plain: true, body: html`<section class="hero wide"><img src="/mark-white.svg?v=3" alt=""><img class="door-logo" src="/logo-white.svg?v=3" alt="SocioMatrix" width="200" height="45"><h1>Choose who to log in as</h1><p>Everyone here is made up. Try anything: the demo starts fresh with every new link.</p></section>
-    <div class="choose"><section>${part('Staff', 'staff')}</section><section>${part('Students', 'student')}</section></div><p class="choose dim">Each person can be logged in on one device at a time, so pick different students in a group. <a href="/login?form=1">Log in with an email instead</a></p>` }));
+    <div class="choose"><section>${part('Staff', 'staff')}</section><section>${part('Students', 'student')}</section></div><p class="choose dim">Each person can be logged in on one device at a time, so pick different students in a group. <a href="/login?form=1">Log in with an email instead</a></p><div class="choose">${poweredBy}</div>` }));
 });
 door.post('/enter/:who', async (req, res) => {
   const u = await personId(req.params.who);
