@@ -5,6 +5,8 @@ import auth from './auth.js';
 import student from './student.js';
 import staff from './staff.js';
 import { html, page } from './html.js';
+import { enter, inDemo, DEMO_HOST } from './db.js';
+import demo from './demodoor.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -20,6 +22,7 @@ app.use((req, res, next) => {
 });
 app.use(express.static(fileURLToPath(new URL('../public', import.meta.url)), { maxAge: '1h' }));
 app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+app.use((req, res, next) => enter(req.headers.host === DEMO_HOST, next));
 // Changes are accepted only from our own pages.
 app.use((req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
@@ -30,6 +33,7 @@ app.use((req, res, next) => {
 });
 app.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 3000 }));
 app.use(express.json({ limit: '100kb' }));
+app.use((req, res, next) => inDemo() ? demo(req, res, next) : next());
 app.use(loadUser);
 auth(app);
 student(app);

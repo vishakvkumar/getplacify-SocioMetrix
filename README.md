@@ -42,3 +42,7 @@ Other settings are listed in `.env.example`. Add the `SMTP_` settings so student
 ## Not built yet
 
 Online payments, the Android and iPhone apps, live classes, SMS codes and QR login.
+
+## Demo for meetings
+
+An admin can press **Make a demo link** on the Overview page. It opens a separate copy at `DEMO_HOST` (default `sociomatrix-demo.vercel.app`) with made-up staff, students, classes and results. The demo keeps its data in its own tables (the `demo` schema), so it never touches real data. A link works for 3 days, and each new link starts the demo fresh. The demo needs `DATABASE_URL_UNPOOLED` when the main address is a pooled Neon one.

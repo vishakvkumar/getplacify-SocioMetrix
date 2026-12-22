@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 // PostgreSQL when DATABASE_URL is set; otherwise PGlite, the same database kept in ./data.
 import { mkdirSync } from 'node:fs';
 import { hashPassword, randomText } from './crypto.js';
@@ -81,13 +82,21 @@ CREATE TABLE IF NOT EXISTS views (
 `;
 
 export const TEST_ADMIN = 'test-admin@sociomatrix.test'; // has no password, so it works only with one-click test login
-let ready;
-async function open() {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+
+// The meeting demo has its own address and its own tables. Each request says which one it belongs to.
+export const DEMO_HOST = process.env.DEMO_HOST || 'sociomatrix-demo.vercel.app';
+const side = new AsyncLocalStorage();
+export const enter = (demo, fn) => side.run({ demo }, fn);
+export const inDemo = () => !!side.getStore()?.demo;
+
+const ready = {};
+async function open(demo) {
+  // Neon's shared address cannot switch tables per connection, so the demo uses the direct one.
+  const url = demo ? process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL : process.env.DATABASE_URL || process.env.POSTGRES_URL;
   let api;
   if (url) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: url, max: 5 });
+    const pool = new pg.Pool({ connectionString: url, max: demo ? 3 : 5, ...(demo ? { options: '-c search_path=demo' } : {}) });
     const run = (c) => async (sql, args = []) => (await c.query(sql, args)).rows;
     api = {
       q: run(pool),
@@ -100,19 +109,20 @@ async function open() {
           return out;
         } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
       },
-      schema: () => api.tx(async (q) => { await q('SELECT pg_advisory_xact_lock(724001)'); await q(SCHEMA); }),
+      schema: () => api.tx(async (q) => { await q('SELECT pg_advisory_xact_lock(724001)'); if (demo) await q('CREATE SCHEMA IF NOT EXISTS demo'); await q(SCHEMA); }),
     };
   } else {
     if (process.env.VERCEL) throw new Error('DATABASE_URL is not set. Connect a Postgres database to this project in Vercel, then redeploy.');
     const { PGlite } = await import('@electric-sql/pglite');
-    const dir = process.env.DATA_DIR || './data';
+    const base = process.env.DATA_DIR || './data', dir = demo && base !== 'memory' ? `${base}/demo` : base;
     if (dir !== 'memory') mkdirSync(dir, { recursive: true });
     const lite = dir === 'memory' ? new PGlite() : new PGlite(`${dir}/db`);
     const run = (c) => async (sql, args = []) => (await c.query(sql, args)).rows;
     api = { q: run(lite), tx: (fn) => lite.transaction((t) => fn(run(t))), schema: () => lite.exec(SCHEMA) };
   }
   await api.schema();
-  await firstRun(api);
+  if (demo) await api.q(`INSERT INTO settings (k,v) VALUES ('is_demo','1') ON CONFLICT DO NOTHING`);
+  else await firstRun(api);
   return api;
 }
 
@@ -136,7 +146,13 @@ async function firstRun({ q }) {
     ('Child Development Project Officer','Coaching for the CDPO exam.')) v WHERE NOT EXISTS (SELECT 1 FROM courses)`);
 }
 
-const db = () => (ready ??= open().catch((e) => { ready = undefined; throw e; }));
+const db = () => {
+  const s = side.getStore();
+  // A mix-up must stop here, never write demo data into the real tables.
+  if (!s && process.env.VERCEL) throw new Error('No database was chosen for this request');
+  const k = s?.demo ? 'demo' : 'main';
+  return (ready[k] ??= open(k === 'demo').catch((e) => { delete ready[k]; throw e; }));
+};
 export const q = async (sql, args) => (await db()).q(sql, args);
 export const one = async (sql, args) => (await q(sql, args))[0];
 export const tx = async (fn) => (await db()).tx(fn);
