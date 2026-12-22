@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS doubts (
   id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, user_id INT NOT NULL REFERENCES users ON DELETE CASCADE,
   class_id INT NOT NULL REFERENCES classes ON DELETE CASCADE, body TEXT NOT NULL, reply TEXT,
   replied_by INT REFERENCES users ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), replied_at TIMESTAMPTZ);
+CREATE TABLE IF NOT EXISTS views (
+  user_id INT NOT NULL REFERENCES users ON DELETE CASCADE, class_id INT NOT NULL REFERENCES classes ON DELETE CASCADE,
+  done BOOLEAN NOT NULL DEFAULT false, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, class_id));
 `;
 
 export const TEST_ADMIN = 'test-admin@sociomatrix.test'; // has no password, so it works only with one-click test login

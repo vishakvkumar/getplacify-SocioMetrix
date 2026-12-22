@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { q, one, tx, TEST_ADMIN } from './db.js';
 import { sha, token, loginCode, checkPassword, hashPassword } from './crypto.js';
-import { html, page, field, when } from './html.js';
+import { html, page, field, when, icon, initials } from './html.js';
 import { addDemo } from './demo.js';
 
 export const canMail = () => !!process.env.SMTP_HOST;
@@ -117,7 +117,7 @@ export const cleanEmail = (v) => { const e = clean(v, 160).toLowerCase(); return
 const testMode = process.env.VERCEL ? process.env.VERCEL_ENV === 'preview' : process.env.TEST_LOGIN === '1';
 const oneClick = () => testMode ? html`<h2>Testing only</h2><div class="acts"><form method="post" action="/test-login/admin"><button class="btn quiet">Enter as admin</button></form><form method="post" action="/test-login/student"><button class="btn quiet">Enter as student</button></form></div>` : '';
 
-const door = (req, title, body) => page(req, { title, plain: true, body: html`<div class="door"><div class="door-brand"><img src="/logo-white.svg" alt="SocioMatrix" width="240"><p>Building research and ranks.</p></div>
+const door = (req, title, body) => page(req, { title, plain: true, body: html`<div class="door"><div class="door-brand"><img class="door-mark" src="/mark-white.svg?v=3" alt=""><img class="door-logo" src="/logo-white.svg?v=3" alt="SocioMatrix" width="230" height="52"><p>Building research and ranks.</p></div>
   <div class="door-form"><div><h1>${title}</h1>${body}</div><p class="by">Powered by <img src="/getplacify.svg" alt="GetPlacify" height="20"></p></div></div>` });
 
 export default function routes(app) {
@@ -215,9 +215,9 @@ export default function routes(app) {
     const u = req.user, student = u.role === 'student';
     const devs = student ? await q('SELECT id,kind,label,last_seen FROM devices WHERE user_id=$1 ORDER BY kind', [u.id]) : [];
     const courses = student ? await q('SELECT c.name,e.expires_on::text d FROM enrolments e JOIN courses c ON c.id=e.course_id WHERE e.user_id=$1 ORDER BY c.name', [u.id]) : [];
-    res.send(page(req, { title: 'Account', body: html`<h1>${u.must_change ? 'Choose your own password' : u.name}</h1>${u.must_change ? '' : html`<p class="dim">${u.email}${u.phone ? `, ${u.phone}` : ''}</p>`}
-      ${student ? html`<h2>Your courses</h2>${courses.length ? html`<ul class="rows">${courses.map((c) => html`<li><b>${c.name}</b><span>Until ${new Date(c.d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span></li>`)}</ul>` : html`<p>You have a free account. Contact SocioMatrix to join a course.</p>`}
-        <h2>Your devices</h2><p>You can register one phone and one computer. Only one can be logged in at a time.</p><ul class="rows">${devs.map((d) => html`<li><b>${d.label}</b><span>${d.id === u.device_id ? 'This device' : `Last used ${when(d.last_seen)}`}</span></li>`)}</ul>`
+    res.send(page(req, { title: 'Account', body: html`${u.must_change ? html`<h1>Choose your own password</h1>` : html`<div class="who">${initials(u.name)}<div><h1>${u.name}</h1><p>${u.email}${u.phone ? `, ${u.phone}` : ''}</p></div></div>`}
+      ${student ? html`<h2>Your courses</h2>${courses.length ? html`<ul class="rows">${courses.map((c) => html`<li><span class="item"><span class="pic">${icon('cap')}</span><b>${c.name}</b></span><span>Until ${new Date(c.d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span></li>`)}</ul>` : html`<p>You have a free account. Contact SocioMatrix to join a course.</p>`}
+        <h2>Your devices</h2><p>You can register one phone and one computer. Only one can be logged in at a time.</p><ul class="rows">${devs.map((d) => html`<li><span class="item"><span class="pic">${icon('device')}</span><b>${d.label}</b></span><span>${d.id === u.device_id ? html`<span class="tag on">This device</span>` : `Last used ${when(d.last_seen)}`}</span></li>`)}</ul>`
       : html`<form method="post" action="/account" class="narrow">${field('Current password', html`<input type="password" name="old" required autocomplete="current-password">`)}${field('New password', html`<input type="password" name="new" required minlength="10" autocomplete="new-password">`, 'At least 10 characters.')}<button class="btn">Change password</button></form>`}` }));
   });
   app.post('/account', need('faculty', 'admin'), async (req, res) => {
