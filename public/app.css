@@ -328,7 +328,11 @@ body.plain main > .flash { margin: 0; border-radius: 0; padding-inline: clamp(1.
 .door-form > div > form .btn { width: 100%; }
 .door-form .acts form { margin: 0; flex: 1; }
 .code { font-size: 1.75rem; letter-spacing: .3em; font-weight: 600; }
-.by { display: flex; gap: .5rem; align-items: center; margin: 0; color: var(--text); font-size: .9375rem; }
+.by { margin: 0; color: var(--text); font-size: .9375rem; }
+.by a { display: inline-flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; text-decoration: none; padding: .35rem 0; }
+.by span { text-decoration: underline; text-underline-offset: .2em; }
+body.app .by { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); max-width: none; }
+div.choose:has(.by) { padding-bottom: 2.5rem; }
 .by img { height: 1.6rem; width: auto; }
 
 @media (min-width: 961px) {

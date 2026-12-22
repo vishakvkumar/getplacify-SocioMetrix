@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { q, one, tx, TEST_ADMIN, inDemo } from './db.js';
 import { sha, token, loginCode, checkPassword, hashPassword } from './crypto.js';
-import { html, page, field, when, icon, initials } from './html.js';
+import { html, page, field, when, icon, initials, poweredBy } from './html.js';
 import { addDemo } from './demo.js';
 
 export const canMail = () => !!process.env.SMTP_HOST && !inDemo(); // the demo never sends email
@@ -119,7 +119,7 @@ const testMode = process.env.VERCEL ? process.env.VERCEL_ENV === 'preview' : pro
 const oneClick = () => testMode ? html`<h2>Testing only</h2><div class="acts"><form method="post" action="/test-login/admin"><button class="btn quiet">Enter as admin</button></form><form method="post" action="/test-login/student"><button class="btn quiet">Enter as student</button></form></div>` : '';
 
 const door = (req, title, body) => page(req, { title, plain: true, body: html`<div class="door"><div class="door-brand"><img class="door-mark" src="/mark-white.svg?v=3" alt=""><img class="door-logo" src="/logo-white.svg?v=3" alt="SocioMatrix" width="230" height="52"><p>Building research and ranks.</p></div>
-  <div class="door-form"><div><h1>${title}</h1>${body}</div><p class="by">Powered by <img src="/getplacify.svg" alt="GetPlacify" height="20"></p></div></div>` });
+  <div class="door-form"><div><h1>${title}</h1>${body}</div>${poweredBy}</div></div>` });
 
 export default function routes(app) {
   app.get('/login', (req, res) => {
