@@ -123,7 +123,10 @@ const door = (req, title, body) => page(req, { title, plain: true, body: html`<d
 export default function routes(app) {
   app.get('/login', (req, res) => {
     if (req.user) return res.redirect(303, req.user.role === 'student' ? '/' : '/staff');
-    res.send(door(req, 'Log in', html`<form method="post" action="/login">${field('Email', html`<input type="email" name="email" required autocomplete="email" autofocus>`)}<button class="btn">Get login code</button></form>
+    // Until email is connected, students log in with a temporary password set by an admin.
+    const byPassword = !canMail() && !req.query.code;
+    res.send(door(req, 'Log in', html`<form method="post" action="${byPassword ? '/login/password' : '/login'}">${field('Email', html`<input type="email" name="email" required autocomplete="username" autofocus>`)}${byPassword ? field('Password', html`<input type="password" name="password" required autocomplete="current-password">`, 'SocioMatrix gives you this password.') : ''}<button class="btn">${byPassword ? 'Log in' : canMail() ? 'Get login code' : 'Continue'}</button></form>
+      ${canMail() ? '' : byPassword ? html`<p><a href="/login?code=1">Use a login code</a></p>` : html`<p><a href="/login">Use a password</a></p>`}
       <p>New here? <a href="/signup">Create a free account</a></p><p><a href="/staff/login">Staff login</a></p>${oneClick()}`));
   });
   if (testMode) app.post('/test-login/:who', async (req, res) => {
@@ -156,12 +159,23 @@ export default function routes(app) {
     if (await tooMany(`ip:${req.ip}`, 40, 60)) return refuse(res, '/login', 'Too many attempts. Try again in an hour.');
     await sendCode(req, res, email);
   });
+  app.post('/login/password', async (req, res) => {
+    const email = cleanEmail(req.body.email);
+    if (canMail()) return refuse(res, '/login', 'Log in with a code sent to your email.');
+    if (await tooMany(`student:${email}`, 8, 15) || await tooMany(`ip:${req.ip}`, 40, 60)) return refuse(res, '/login', 'Too many attempts. Try again in 15 minutes.');
+    const u = await one(`SELECT id,pass_hash FROM users WHERE email=$1 AND role='student' AND active`, [email]);
+    if (!(await checkPassword(req.body.password || '', u?.pass_hash))) return refuse(res, '/login', 'Wrong email or password. If you have no password yet, ask SocioMatrix.');
+    await q('DELETE FROM throttle WHERE k=$1', [`student:${email}`]);
+    const problem = await signInStudent(req, res, u.id);
+    return problem ? refuse(res, '/login', problem) : res.redirect(303, '/');
+  });
   app.post('/signup', async (req, res) => {
     const email = cleanEmail(req.body.email), name = clean(req.body.name, 80), phone = clean(req.body.phone, 20);
     if (!email || name.length < 2) return refuse(res, '/signup', 'Enter your name and a valid email address.');
     if (phone.replace(/\D/g, '').length < 10) return refuse(res, '/signup', 'Enter a phone number with at least 10 digits.');
     if (await tooMany(`signup:${req.ip}`, 10, 60)) return refuse(res, '/signup', 'Too many attempts. Try again in an hour.');
     await q(`INSERT INTO users (role,name,email,phone) VALUES ('student',$1,$2,$3) ON CONFLICT (email) DO NOTHING`, [name, email, phone]);
+    if (!canMail()) return say(res, '/login', 'Your details are saved. Ask SocioMatrix for your password, then log in here.');
     await sendCode(req, res, email);
   });
   app.get('/login/code', (req, res) => res.send(door(req, 'Enter your code', html`<p>${canMail() ? html`If ${req.cookies.le || 'your email'} is registered, a 6-digit code is on its way. It works for 10 minutes.` : 'Ask SocioMatrix for your 6-digit login code, then enter it here.'}</p>

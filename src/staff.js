@@ -53,11 +53,11 @@ export default function routes(app) {
       <li><a href="/staff/doubts"><b>Doubts waiting for a reply</b></a><span>${n.doubts}</span></li><li><a href="/staff/questions?status=pending"><b>Questions waiting for a check</b></a><span>${n.pending}</span></li>
       <li><a href="/staff/questions"><b>Questions in the bank</b></a><span>${n.bank}</span></li><li><a href="/staff/students"><b>Students</b></a><span>${n.students}</span></li></ul>
       <h2>Device changes</h2><p class="dim">Frequent changes can mean a shared account.</p>${alerts.length ? html`<ul class="rows">${alerts.map((a) => html`<li><a href="/staff/students/${a.user_id}"><b>${a.name}</b></a><span>${a.event === 'refused' ? `Refused a new device: ${a.detail}` : `Changed ${a.detail}`}, ${when(a.at)}</span></li>`)}</ul>` : html`<p>No device changes yet.</p>`}
-      ${req.user.role === 'admin' && !canMail() ? html`<h2>Setup</h2><p>Email is not connected, so students cannot get login codes by themselves. Create codes from each student’s page until it is.</p>` : ''}
-      ${req.user.role === 'admin' ? html`<h2>Try it as a student</h2>${demo ? html`<p>The demo student is ready. Remove it before real students join.</p><div class="acts"><form method="post" action="/staff/students/${demo.id}/code"><button class="btn">Get a login code</button></form><form method="post" action="/staff/demo/remove"><button class="btn quiet" data-confirm="Remove the demo student, course, test and results?">Remove demo</button></form></div>` : html`<p>Adds a demo student with a sample class, notes and test.</p><form method="post" action="/staff/demo"><button class="btn quiet">Add a demo student</button></form>`}` : ''}` }));
+      ${req.user.role === 'admin' && !canMail() ? html`<h2>Setup</h2><p>Email is not connected, so students cannot get login codes by themselves. Until it is, set a temporary password on each student’s page.</p>` : ''}
+      ${req.user.role === 'admin' ? html`<h2>Try it as a student</h2>${demo ? html`<p>The demo student is ready. Remove it before real students join.</p><div class="acts"><form method="post" action="/staff/students/${demo.id}/${canMail() ? 'code' : 'password'}"><button class="btn">${canMail() ? 'Get a login code' : 'Get a password'}</button></form><form method="post" action="/staff/demo/remove"><button class="btn quiet" data-confirm="Remove the demo student, course, test and results?">Remove demo</button></form></div>` : html`<p>Adds a demo student with a sample class, notes and test.</p><form method="post" action="/staff/demo"><button class="btn quiet">Add a demo student</button></form>`}` : ''}` }));
   });
 
-  app.post('/staff/demo', A, async (req, res) => { await addDemo(req.user.id); say(res, '/staff', 'Demo student added. Get a login code, then log in on your phone or in a private window.'); });
+  app.post('/staff/demo', A, async (req, res) => { await addDemo(req.user.id); say(res, '/staff', 'Demo student added. Get a password, then log in on your phone or in a private window.'); });
   app.post('/staff/demo/remove', A, async (req, res) => { await removeDemo(); say(res, '/staff', 'Demo removed.'); });
 
   // Courses, subjects and classes
@@ -350,7 +350,7 @@ export default function routes(app) {
       <h2>Courses</h2>${en.length ? html`<ul class="rows">${en.map((e) => html`<li><b>${e.name}</b><span>${e.d < today() ? 'Ended' : 'Until'} ${day(e.d)}</span></li>`)}</ul>` : html`<p>Free account, no courses.</p>`}
       ${admin ? html`<form method="post" action="/staff/students/${u.id}/course" class="inline">${select('course', courses.map((c) => [c.id, c.name]), '', 'aria-label="Course"')}<label>until <input type="date" name="until" required></label><button class="btn quiet">Save access</button></form><p class="dim">To end access now, set a past date.</p>` : ''}
       <h2>Login and devices</h2>${devs.length ? html`<ul class="rows">${devs.map((d) => html`<li><b>${d.label}</b><span>Last login ${when(d.last_seen)}</span></li>`)}</ul>` : html`<p>No devices registered.</p>`}
-      ${admin ? html`<div class="acts">${act('code', 'Create a login code')}${act('devices', 'Reset devices', 'Log this student out and forget their devices?')}${act('block', u.active ? 'Block account' : 'Unblock account', u.active ? 'Block this student and log them out?' : '')}</div>` : ''}
+      ${admin ? html`<div class="acts">${canMail() ? '' : act('password', 'Set a temporary password', 'Make a new password and log this student out?')}${act('code', 'Create a login code')}${act('devices', 'Reset devices', 'Log this student out and forget their devices?')}${act('block', u.active ? 'Block account' : 'Unblock account', u.active ? 'Block this student and log them out?' : '')}</div>` : ''}
       ${log.length ? html`<details><summary>Device history</summary><ul>${log.map((l) => html`<li>${when(l.at)}: ${{ added: 'Added', changed: 'Changed', refused: 'Refused', reset: 'Reset by staff' }[l.event]} ${l.detail}</li>`)}</ul></details>` : ''}
       <h2>Tests</h2>${tests.length ? html`<ul class="rows">${tests.map((a) => html`<li><b>${a.title}</b><span>${num(a.score)} marks, ${a.correct} right, ${a.wrong} wrong</span></li>`)}</ul>` : html`<p>No tests taken.</p>`}` }));
   });
@@ -366,6 +366,14 @@ export default function routes(app) {
     const u = await student(req, res); if (!u) return;
     const code = await makeCode(u.id, 30);
     res.send(page(req, { title: 'Login code', body: html`<p class="back"><a href="/staff/students/${u.id}">${u.name}</a></p><h1>Login code for ${u.name}</h1><p class="score">${code}</p><p>It works once, for 30 minutes. The student opens the login page, enters ${u.email}, then this code. Send it only to ${u.phone}.</p>` }));
+  });
+  app.post('/staff/students/:id/password', A, async (req, res) => {
+    const u = await student(req, res); if (!u) return;
+    if (canMail()) return refuse(res, `/staff/students/${u.id}`, 'Students now log in with codes sent by email.');
+    const pw = randomText(10);
+    await q('UPDATE users SET pass_hash=$1 WHERE id=$2', [await hashPassword(pw), u.id]);
+    await q('DELETE FROM sessions WHERE user_id=$1', [u.id]);
+    res.send(page(req, { title: 'Temporary password', body: html`<p class="back"><a href="/staff/students/${u.id}">${u.name}</a></p><h1>Temporary password for ${u.name}</h1><p class="score">${pw}</p><p>Copy it now, as it is shown only once. The student logs in with ${u.email} and this password. It works until you set a new one or connect email for login codes.</p>` }));
   });
   app.post('/staff/students/:id/devices', A, async (req, res) => {
     const u = await student(req, res); if (!u) return;
