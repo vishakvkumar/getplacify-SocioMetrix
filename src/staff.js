@@ -6,6 +6,7 @@ import { html, page, field, check, select, when, day, today, localInput, num, pl
 import { youtubeId, protectedReady } from './video.js';
 import { sweep, regrade } from './exam.js';
 import { parse, build } from './csv.js';
+import { addDemo, removeDemo, demoStudent } from './demo.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
 const id = (v) => /^\d{1,9}$/.test(v) ? Number(v) : 0;
@@ -47,12 +48,17 @@ export default function routes(app) {
     const n = await one(`SELECT (SELECT count(*)::int FROM questions WHERE status='pending') pending,(SELECT count(*)::int FROM doubts WHERE reply IS NULL) doubts,
       (SELECT count(*)::int FROM users WHERE role='student') students,(SELECT count(*)::int FROM questions WHERE status='approved') bank`);
     const alerts = await q(`SELECT l.*,u.name FROM device_log l JOIN users u ON u.id=l.user_id WHERE l.event IN ('changed','refused') ORDER BY l.id DESC LIMIT 10`);
-    res.send(page(req, { title: 'Overview', body: html`<h1>Overview</h1><ul class="rows">
+    const demo = req.user.role === 'admin' ? await demoStudent() : null;
+    res.send(page(req, { title: 'Overview', scripts: ['/ui.js'], body: html`<h1>Overview</h1><ul class="rows">
       <li><a href="/staff/doubts"><b>Doubts waiting for a reply</b></a><span>${n.doubts}</span></li><li><a href="/staff/questions?status=pending"><b>Questions waiting for a check</b></a><span>${n.pending}</span></li>
       <li><a href="/staff/questions"><b>Questions in the bank</b></a><span>${n.bank}</span></li><li><a href="/staff/students"><b>Students</b></a><span>${n.students}</span></li></ul>
       <h2>Device changes</h2><p class="dim">Frequent changes can mean a shared account.</p>${alerts.length ? html`<ul class="rows">${alerts.map((a) => html`<li><a href="/staff/students/${a.user_id}"><b>${a.name}</b></a><span>${a.event === 'refused' ? `Refused a new device: ${a.detail}` : `Changed ${a.detail}`}, ${when(a.at)}</span></li>`)}</ul>` : html`<p>No device changes yet.</p>`}
-      ${req.user.role === 'admin' && !canMail() ? html`<h2>Setup</h2><p>Email is not connected, so students cannot get login codes by themselves. Create codes from each student’s page until it is.</p>` : ''}` }));
+      ${req.user.role === 'admin' && !canMail() ? html`<h2>Setup</h2><p>Email is not connected, so students cannot get login codes by themselves. Create codes from each student’s page until it is.</p>` : ''}
+      ${req.user.role === 'admin' ? html`<h2>Try it as a student</h2>${demo ? html`<p>The demo student is ready. Remove it before real students join.</p><div class="acts"><form method="post" action="/staff/students/${demo.id}/code"><button class="btn">Get a login code</button></form><form method="post" action="/staff/demo/remove"><button class="btn quiet" data-confirm="Remove the demo student, course, test and results?">Remove demo</button></form></div>` : html`<p>Adds a demo student with a sample class, notes and test.</p><form method="post" action="/staff/demo"><button class="btn quiet">Add a demo student</button></form>`}` : ''}` }));
   });
+
+  app.post('/staff/demo', A, async (req, res) => { await addDemo(req.user.id); say(res, '/staff', 'Demo student added. Get a login code, then log in on your phone or in a private window.'); });
+  app.post('/staff/demo/remove', A, async (req, res) => { await removeDemo(); say(res, '/staff', 'Demo removed.'); });
 
   // Courses, subjects and classes
   app.get('/staff/courses', T, async (req, res) => {

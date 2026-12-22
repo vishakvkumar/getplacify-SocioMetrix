@@ -207,6 +207,20 @@ test('every staff page opens', async () => {
   const k = await one('SELECT id FROM questions LIMIT 1');
   for (const p of ['', '/courses', `/courses/${course}`, `/classes/${yt}`, `/classes/new?subject=${subject}`, '/questions', '/questions?status=approved&find=one', '/questions/new', '/questions/import', `/questions/${k.id}`, '/tests', '/tests/new', `/tests/${tid}`, `/tests/${tid}/results`, `/tests/${tid}/results?csv=1`, '/papers', '/papers/new', '/papers/1', '/doubts', '/students', `/students/${stu}`, '/team']) assert.equal((await admin(`/staff${p}`)).status, 200, p);
 });
+test('demo student can be added, used and removed', async () => {
+  await admin('/staff/demo', {}); await admin('/staff/demo', {});
+  assert.equal((await one(`SELECT count(*)::int n FROM courses WHERE name='Demo course'`)).n, 1);
+  assert.equal((await faculty('/staff/demo/remove', {})).to, '/staff');
+  const d = browser(PHONE);
+  assert.equal((await login(d, 'student@sociomatrix.test')).to, '/');
+  const t = await one(`SELECT id FROM tests WHERE title='Sample test'`);
+  const at = idIn(await d(`/tests/${t.id}/start`, {}));
+  assert.equal((await d(`/exam/${at}`)).status, 200);
+  await d(`/api/exam/${at}/submit`, {});
+  await admin('/staff/demo/remove', {});
+  assert.equal((await one(`SELECT count(*)::int n FROM courses WHERE name='Demo course'`)).n, 0);
+  assert.match((await d('/')).to, /login/);
+});
 test('helpers', () => {
   for (const u of ['dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3', 'https://youtube.com/live/dQw4w9WgXcQ?x=1', 'https://m.youtube.com/shorts/dQw4w9WgXcQ']) assert.equal(youtubeId(u), 'dQw4w9WgXcQ');
   assert.equal(youtubeId('javascript:alert(1)'), '');

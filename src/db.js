@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, user_id INT NOT NULL REFERENCES users ON DELETE CASCADE,
   device_id INT REFERENCES devices ON DELETE CASCADE,
   last_seen TIMESTAMPTZ NOT NULL DEFAULT now(), expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS throttle (k TEXT PRIMARY KEY, n INT NOT NULL, reset_at TIMESTAMPTZ NOT NULL);
 CREATE TABLE IF NOT EXISTS files (
   id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name TEXT NOT NULL, size INT NOT NULL, data BYTEA NOT NULL,
@@ -111,15 +112,19 @@ async function open() {
   return api;
 }
 
+// Creates the first admin. With no ADMIN_PASSWORD, a temporary one is made and written to the private server log.
+// Until that admin has chosen their own password, each new deployment makes a fresh one, in case the log has expired.
 async function firstRun({ q }) {
-  const [{ n }] = await q(`SELECT count(*)::int n FROM users WHERE role='admin'`);
+  const email = (process.env.ADMIN_EMAIL || 'admin@sociomatrix.test').toLowerCase().trim();
+  const given = process.env.ADMIN_PASSWORD, build = process.env.VERCEL_DEPLOYMENT_ID || 'local';
+  const [{ n, waiting }] = await q(`SELECT count(*)::int n, count(*) FILTER (WHERE email=$1 AND must_change)::int waiting FROM users WHERE role='admin'`, [email]);
+  if (n && !(n === 1 && waiting && !given)) return;
+  const [mine] = await q(`INSERT INTO settings (k,v) VALUES ('first_admin_build',$1) ON CONFLICT (k) DO UPDATE SET v=$1 WHERE settings.v<>$1 RETURNING k`, [build]);
+  if (!mine) return;
+  const password = given || randomText(14);
+  await q(`INSERT INTO users (role,name,email,pass_hash,must_change) VALUES ('admin','Admin',$1,$2,true) ON CONFLICT (email) DO UPDATE SET pass_hash=$2 WHERE users.role='admin' AND users.must_change`, [email, await hashPassword(password)]);
+  if (!given) console.log(`FIRST ADMIN LOGIN  email: ${email}  temporary password: ${password}`);
   if (n) return;
-  const email = (process.env.ADMIN_EMAIL || (process.env.VERCEL ? '' : 'admin@localhost')).toLowerCase().trim();
-  const given = process.env.ADMIN_PASSWORD;
-  if (!email || (process.env.VERCEL && !given)) throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD to create the first admin, then redeploy.');
-  const password = given || randomText(12);
-  const made = await q(`INSERT INTO users (role,name,email,pass_hash,must_change) VALUES ('admin','Admin',$1,$2,true) ON CONFLICT DO NOTHING RETURNING id`, [email, await hashPassword(password)]);
-  if (made.length && !given) console.log(`First admin: ${email}  password: ${password}`);
   await q(`INSERT INTO courses (name, about) SELECT * FROM (VALUES
     ('ICDS Supervisor','Coaching for the ICDS Supervisor exam.'),
     ('Probation Officer','Coaching for the Probation Officer exam.'),
