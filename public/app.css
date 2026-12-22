@@ -30,8 +30,8 @@ small { font-size: .875rem; }
 .btn.quiet:hover { background: var(--tint); }
 .btn.gold { background: var(--gold); border-color: var(--gold); color: var(--deep); }
 .btn.gold:hover { background: #eec876; }
-.btn.ghost { background: none; border-color: var(--lilac); }
-.btn.ghost:hover { background: rgb(255 255 255 / .12); }
+.btn.ghost { background: var(--deep); border-color: var(--lilac); }
+.btn.ghost:hover { background: #55308a; }
 .btn.is-done { background: var(--ok-l); border-color: var(--ok); color: var(--ok); }
 .btn:disabled { opacity: .4; cursor: default; }
 .link { font: inherit; color: inherit; background: none; border: 0; padding: .4rem 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }

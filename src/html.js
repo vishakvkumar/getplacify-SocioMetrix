@@ -39,13 +39,13 @@ export function page(req, { title, body, scripts = [], plain = false }) {
   const flash = req.query.m ? html`<p class="flash" role="status">${icon('done')}${String(req.query.m).slice(0, 300)}</p>` : req.query.e ? html`<p class="flash bad" role="alert">${icon('alert')}${String(req.query.e).slice(0, 300)}</p>` : '';
   return html`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title} | GetPlacify for SocioMatrix</title><meta name="robots" content="noindex"><meta name="theme-color" content="#3D1F63">
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css?v=5"></head>
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css?v=6"></head>
 <body class="${!plain && inDemo() ? 'has-demo ' : ''}${plain ? 'plain' : staff ? 'app staff' : 'app student'}">
 ${!plain && inDemo() ? html`<div class="demo"><span><b>Demo</b> with made-up people</span><form method="post" action="/logout"><button class="link">Switch person</button></form></div>` : ''}${plain ? '' : html`<a class="skip" href="#main">Skip to content</a><header><a class="logo" href="${staff ? '/staff' : '/'}"><img src="/logo-white.svg?v=3" alt="SocioMatrix home" width="176" height="40"></a>
 <nav aria-label="Main">${items.map(([h, l, i]) => html`<a href="${h}"${active(h) ? html` aria-current="page"` : ''}>${icon(i)}<span>${l}</span></a>`)}</nav>
 <div class="me"><a href="/account"${req.path === '/account' ? html` aria-current="page"` : ''}>${initials(u.name)}<span>${u.name}<small>${staff ? (u.role === 'admin' ? 'Admin' : 'Faculty') : 'My account'}</small></span></a><form method="post" action="/logout"><button aria-label="Log out" title="Log out">${icon('logout')}</button></form></div></header>`}
 <main id="main">${flash}${body}</main>
-${['/ui.js', ...scripts.filter((s) => s !== '/ui.js')].map((s) => html`<script type="module" src="${s}?v=5"></script>`)}</body></html>`.toString();
+${['/ui.js', ...scripts.filter((s) => s !== '/ui.js')].map((s) => html`<script type="module" src="${s}?v=6"></script>`)}</body></html>`.toString();
 }
 
 export const field = (label, input, hint) => html`<label class="field"><span>${label}</span>${input}${hint ? html`<small>${hint}</small>` : ''}</label>`;
