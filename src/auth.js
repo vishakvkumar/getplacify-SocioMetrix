@@ -1,7 +1,8 @@
 import nodemailer from 'nodemailer';
-import { q, one, tx } from './db.js';
+import { q, one, tx, TEST_ADMIN } from './db.js';
 import { sha, token, loginCode, checkPassword, hashPassword } from './crypto.js';
 import { html, page, field, when } from './html.js';
+import { addDemo } from './demo.js';
 
 export const canMail = () => !!process.env.SMTP_HOST;
 const SWAPS = 2; // device changes a student may make alone in 90 days
@@ -112,6 +113,10 @@ export async function makeCode(userId, minutes) {
 const clean = (v, n = 120) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 export const cleanEmail = (v) => { const e = clean(v, 160).toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : ''; };
 
+// One-click login, for testing only. On Vercel it exists only in preview deployments, which need a Vercel login to open. Never on the public address.
+const testMode = process.env.VERCEL ? process.env.VERCEL_ENV === 'preview' : process.env.TEST_LOGIN === '1';
+const oneClick = () => testMode ? html`<h2>Testing only</h2><div class="acts"><form method="post" action="/test-login/admin"><button class="btn quiet">Enter as admin</button></form><form method="post" action="/test-login/student"><button class="btn quiet">Enter as student</button></form></div>` : '';
+
 const door = (req, title, body) => page(req, { title, plain: true, body: html`<div class="door"><div class="door-brand"><img src="/logo-white.svg" alt="SocioMatrix" width="240"><p>Building research and ranks.</p></div>
   <div class="door-form"><div><h1>${title}</h1>${body}</div><p class="by">Powered by <img src="/getplacify.svg" alt="GetPlacify" height="20"></p></div></div>` });
 
@@ -119,7 +124,18 @@ export default function routes(app) {
   app.get('/login', (req, res) => {
     if (req.user) return res.redirect(303, req.user.role === 'student' ? '/' : '/staff');
     res.send(door(req, 'Log in', html`<form method="post" action="/login">${field('Email', html`<input type="email" name="email" required autocomplete="email" autofocus>`)}<button class="btn">Get login code</button></form>
-      <p>New here? <a href="/signup">Create a free account</a></p><p><a href="/staff/login">Staff login</a></p>`));
+      <p>New here? <a href="/signup">Create a free account</a></p><p><a href="/staff/login">Staff login</a></p>${oneClick()}`));
+  });
+  if (testMode) app.post('/test-login/:who', async (req, res) => {
+    if (req.params.who === 'admin') {
+      const u = await one(`INSERT INTO users (role,name,email) VALUES ('admin','Test Admin',$1) ON CONFLICT (email) DO UPDATE SET active=true RETURNING id`, [TEST_ADMIN]);
+      await startSession(req, res, u.id, null, DAY / 2);
+      return res.redirect(303, '/staff');
+    }
+    const student = await addDemo(null);
+    await q('DELETE FROM device_log WHERE user_id=$1', [student]);
+    const problem = await signInStudent(req, res, student);
+    return problem ? refuse(res, '/login', problem) : res.redirect(303, '/');
   });
   app.get('/signup', (req, res) => res.send(door(req, 'Create your account', html`<form method="post" action="/signup">
     ${field('Full name', html`<input name="name" required maxlength="80" autocomplete="name">`)}${field('Email', html`<input type="email" name="email" required autocomplete="email">`)}
@@ -165,7 +181,7 @@ export default function routes(app) {
 
   // The query opens the database, so the first visit here also creates the first admin.
   app.get('/staff/login', async (req, res) => { await q('SELECT 1'); res.send(door(req, 'Staff login', html`<form method="post" action="/staff/login">${field('Email', html`<input type="email" name="email" required autocomplete="username" autofocus>`)}
-    ${field('Password', html`<input type="password" name="password" required autocomplete="current-password">`)}<button class="btn">Log in</button></form><p><a href="/login">Student login</a></p>`))) });
+    ${field('Password', html`<input type="password" name="password" required autocomplete="current-password">`)}<button class="btn">Log in</button></form><p><a href="/login">Student login</a></p>${oneClick()}`)); });
   app.post('/staff/login', async (req, res) => {
     const email = clean(req.body.email, 160).toLowerCase();
     if (await tooMany(`staff:${email}`, 8, 15) || await tooMany(`ip:${req.ip}`, 40, 60)) return refuse(res, '/staff/login', 'Too many attempts. Try again in 15 minutes.');

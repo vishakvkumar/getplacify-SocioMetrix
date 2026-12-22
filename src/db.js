@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS doubts (
   replied_by INT REFERENCES users ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), replied_at TIMESTAMPTZ);
 `;
 
+export const TEST_ADMIN = 'test-admin@sociomatrix.test'; // has no password, so it works only with one-click test login
 let ready;
 async function open() {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -115,9 +116,10 @@ async function open() {
 // Creates the first admin. With no ADMIN_PASSWORD, a temporary one is made and written to the private server log.
 // Until that admin has chosen their own password, each new deployment makes a fresh one, in case the log has expired.
 async function firstRun({ q }) {
+  if (process.env.VERCEL_ENV === 'preview') return; // the public deployment owns the first admin
   const email = (process.env.ADMIN_EMAIL || 'admin@sociomatrix.test').toLowerCase().trim();
   const given = process.env.ADMIN_PASSWORD, build = process.env.VERCEL_DEPLOYMENT_ID || 'local';
-  const [{ n, waiting }] = await q(`SELECT count(*)::int n, count(*) FILTER (WHERE email=$1 AND must_change)::int waiting FROM users WHERE role='admin'`, [email]);
+  const [{ n, waiting }] = await q(`SELECT count(*)::int n, count(*) FILTER (WHERE email=$1 AND must_change)::int waiting FROM users WHERE role='admin' AND email<>$2`, [email, TEST_ADMIN]);
   if (n && !(n === 1 && waiting && !given)) return;
   const [mine] = await q(`INSERT INTO settings (k,v) VALUES ('first_admin_build',$1) ON CONFLICT (k) DO UPDATE SET v=$1 WHERE settings.v<>$1 RETURNING k`, [build]);
   if (!mine) return;
