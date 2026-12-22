@@ -1,10 +1,10 @@
 import nodemailer from 'nodemailer';
-import { q, one, tx, TEST_ADMIN } from './db.js';
+import { q, one, tx, TEST_ADMIN, inDemo } from './db.js';
 import { sha, token, loginCode, checkPassword, hashPassword } from './crypto.js';
 import { html, page, field, when, icon, initials } from './html.js';
 import { addDemo } from './demo.js';
 
-export const canMail = () => !!process.env.SMTP_HOST;
+export const canMail = () => !!process.env.SMTP_HOST && !inDemo(); // the demo never sends email
 const SWAPS = 2; // device changes a student may make alone in 90 days
 const DAY = 864e5;
 
@@ -69,6 +69,7 @@ async function startSession(req, res, userId, deviceId, ms, run = q) {
   setCookie(req, res, 'sid', t, ms);
 }
 
+export const signInStaff = (req, res, id) => startSession(req, res, id, null, DAY / 2);
 // One phone and one computer per student, and only one of them logged in at a time.
 export async function signInStudent(req, res, userId) {
   const ua = req.headers['user-agent'] || '';

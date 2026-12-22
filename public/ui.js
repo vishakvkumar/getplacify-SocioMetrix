@@ -24,3 +24,4 @@ if (source) {
   const show = () => { document.querySelector('input[name=video]').closest('label').hidden = source.value === 'none'; };
   source.addEventListener('change', show); show();
 }
+for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => { const i = b.previousElementSibling; i.select(); try { await navigator.clipboard.writeText(i.value); b.textContent = 'Copied'; } catch { /* the text is selected, so it can be copied by hand */ } });
