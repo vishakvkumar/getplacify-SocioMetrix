@@ -123,11 +123,16 @@ function make() {
   PENDING.forEach((x) => question(x, 'pending'));
   const of = (c) => bank.filter((_, i) => Q[i][0] === c);
 
-  const paperQs = [7, 3, 5, 1, 8];
-  const data = samplePdf(['Sample question paper (for the demo only)', 'This is not a real exam paper.', '', ...paperQs.flatMap((i, n) => [`${n + 1}. ${Q[i][3]}`, ...[0, 2].map((k) => `     ${'ABCD'[k]}) ${Q[i][4][k]}      ${'ABCD'[k + 1]}) ${Q[i][4][k + 1]}`), ''])]);
-  const file = add('files', { name: 'sample-paper.pdf', size: data.length, data: `\\x${data.toString('hex')}` });
-  const paper = add('papers', { subject_id: sub['0ICDS and schemes'], title: 'Sample ICDS Supervisor paper', year: 2024, file_id: file, free: true, published: true });
-  add('papers', { subject_id: sub['1Laws'], title: 'Sample Probation Officer paper', year: 2023, file_id: file, free: false, published: true });
+  // Each paper's questions come from its own subject, as the app expects.
+  const paper = (c, sname, title, year, free, qs) => {
+    const data = samplePdf([`${title}, ${year} (for the demo only)`, 'This is not a real exam paper.', '', ...qs.flatMap((i, n) => [`${n + 1}. ${Q[i][3]}`, ...[0, 2].map((k) => `     ${'ABCD'[k]}) ${Q[i][4][k]}      ${'ABCD'[k + 1]}) ${Q[i][4][k + 1]}`), ''])]);
+    const file_id = add('files', { name: 'sample-paper.pdf', size: data.length, data: `\\x${data.toString('hex')}` });
+    const id = add('papers', { subject_id: sub[`${c}${sname}`], title, year, file_id, free, published: true });
+    for (const i of qs) t.questions[bank[i] - 1].paper_id = id;
+    return id;
+  };
+  const p1 = [3, 4, 5, 6], p2 = [10, 11, 12, 13, 14];
+  const paper1 = paper(0, 'Nutrition and health', 'Sample ICDS Supervisor paper', 2024, true, p1), paper2 = paper(1, 'Laws', 'Sample Probation Officer paper', 2023, false, p2);
 
   const test = (title, c, qs, x = {}) => { const id = add('tests', { course_id: c + 1, paper_id: null, title, minutes: 10, marks: 1, negative: 0, opens_at: null, closes_at: null, answers_after_close: false, retakes: false, free: false, published: true, ...x }); qs.forEach((qid, i) => t.test_questions.push({ test_id: id, question_id: qid, position: i + 1 })); return { id, c, qs, ...t.tests[id - 1] }; };
   const [icds, laws, cdpo] = [of(0), of(1), of(2)];
@@ -137,7 +142,8 @@ function make() {
   test('CDPO: practice test', 2, cdpo.slice().reverse(), { retakes: true });
   test('Free practice test', 0, [icds[7], laws[3], cdpo[2], laws[7], icds[5]], { free: true, retakes: true });
   test('ICDS Supervisor: final mock', 0, icds, { minutes: 15, opens_at: ago(-5), closes_at: ago(-6), answers_after_close: true });
-  test('Sample ICDS Supervisor paper, 2024', 0, paperQs.map((i) => bank[i]), { paper_id: paper, free: true, retakes: true });
+  test('Sample ICDS Supervisor paper, 2024', 0, p1.map((i) => bank[i]), { paper_id: paper1, free: true, retakes: true });
+  test('Sample Probation Officer paper, 2023', 1, p2.map((i) => bank[i]), { paper_id: paper2, retakes: true });
 
   for (const [x, days] of past) for (const u of learners) {
     if (!u.c.includes(x.c) || u.k === 'fathima' || (!u.k && R() < 0.12)) continue;
