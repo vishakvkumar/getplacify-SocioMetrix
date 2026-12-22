@@ -16,7 +16,7 @@ Needs Node 22 or newer. Without `DATABASE_URL`, data is kept in `./data`, and th
 
 1. Import this repository in Vercel. No build settings are needed.
 2. In **Storage**, create a Neon Postgres database near India and connect it to the project. This adds `DATABASE_URL`.
-3. Redeploy and open the app once. The first admin is created, and its temporary password is written to the project's **Logs** in Vercel, where only you can see it. To choose them yourself, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before this step.
+3. Redeploy and open `/staff/login` once. The first admin is created, and its temporary password is written to the project's **Logs** in Vercel, where only you can see it. To choose them yourself, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before this step.
 4. Log in at `/staff/login` and choose a new password. **Add a demo student** on the Overview page gives you a student account and sample content for testing.
 
 Other settings are listed in `.env.example`. Add the `SMTP_` settings so students receive their login codes by email. Until then, an admin creates codes from each student's page.

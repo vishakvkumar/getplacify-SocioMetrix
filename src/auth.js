@@ -163,8 +163,9 @@ export default function routes(app) {
     res.redirect(303, '/');
   });
 
-  app.get('/staff/login', (req, res) => res.send(door(req, 'Staff login', html`<form method="post" action="/staff/login">${field('Email', html`<input type="email" name="email" required autocomplete="username" autofocus>`)}
-    ${field('Password', html`<input type="password" name="password" required autocomplete="current-password">`)}<button class="btn">Log in</button></form><p><a href="/login">Student login</a></p>`)));
+  // The query opens the database, so the first visit here also creates the first admin.
+  app.get('/staff/login', async (req, res) => { await q('SELECT 1'); res.send(door(req, 'Staff login', html`<form method="post" action="/staff/login">${field('Email', html`<input type="email" name="email" required autocomplete="username" autofocus>`)}
+    ${field('Password', html`<input type="password" name="password" required autocomplete="current-password">`)}<button class="btn">Log in</button></form><p><a href="/login">Student login</a></p>`))) });
   app.post('/staff/login', async (req, res) => {
     const email = clean(req.body.email, 160).toLowerCase();
     if (await tooMany(`staff:${email}`, 8, 15) || await tooMany(`ip:${req.ip}`, 40, 60)) return refuse(res, '/staff/login', 'Too many attempts. Try again in 15 minutes.');
