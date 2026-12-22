@@ -1,3 +1,5 @@
+import { ask } from './ask.js';
+
 const { id, secs, qs } = JSON.parse(document.getElementById('data').textContent);
 const $ = (x) => document.getElementById(x);
 let at = 0, ends = performance.now() + secs * 1000, done = false;
@@ -33,11 +35,12 @@ function draw() {
   const opts = q.options.map((o, i) => {
     const r = el('input', { type: 'radio', name: 'o', checked: q.choice === i });
     r.addEventListener('change', () => choose(i));
-    return el('label', { className: 'opt' }, r, el('span', { textContent: o }));
+    return el('label', { className: 'opt' }, r, el('span', { className: 'k', textContent: 'ABCDE'[i] }), el('span', { textContent: o }));
   });
-  const btn = (t, fn, off) => { const b = el('button', { textContent: t, className: 'btn quiet', disabled: off }); b.addEventListener('click', fn); return b; };
+  const btn = (t, fn, off) => { const b = el('button', { textContent: t, className: t === 'Next' ? 'btn' : 'btn quiet', disabled: off }); b.addEventListener('click', fn); return b; };
   $('q').replaceChildren(el('h1', { textContent: `Question ${at + 1} of ${qs.length}` }), el('p', { className: 'qtext', textContent: q.body }), el('div', { className: 'opts', role: 'radiogroup' }, ...opts),
-    el('div', { className: 'acts' }, btn('Previous', () => go(at - 1), at === 0), btn('Clear answer', () => choose(null), q.choice === null), btn('Next', () => go(at + 1), at === qs.length - 1)));
+    el('div', { className: 'acts' }, btn('Previous', () => go(at - 1), at === 0), btn('Clear', () => choose(null), q.choice === null), btn('Next', () => go(at + 1), at === qs.length - 1)));
+  $('bar').style.width = `${qs.filter((x) => x.choice !== null).length / qs.length * 100}%`;
   $('grid').replaceChildren(...qs.map((x, i) => {
     const b = el('button', { textContent: i + 1, className: x.choice === null ? '' : 'on' });
     if (i === at) b.setAttribute('aria-current', 'true');
@@ -52,9 +55,9 @@ async function finish(auto) {
   if (done) return;
   if (!auto) {
     const left = qs.filter((q) => q.choice === null).length;
-    if (!confirm(left ? `${left} not answered. Submit the test?` : 'Submit the test?')) return;
+    if (!(await ask(left ? `${left} of ${qs.length} questions are not answered. You cannot come back after submitting.` : 'You have answered every question. You cannot come back after submitting.', 'Submit test', 'Keep working'))) return;
     await flush();
-    if (unsaved.size && !confirm('Some answers are not saved because there is no connection. Submit without them?')) return;
+    if (unsaved.size && !(await ask('Some answers are not saved because there is no connection.', 'Submit without them', 'Keep working'))) return;
   }
   done = true; state('Submitting…');
   for (;;) {
@@ -66,7 +69,7 @@ async function finish(auto) {
 function tick() {
   const s = Math.max(0, Math.ceil((ends - performance.now()) / 1000));
   $('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('time').classList.toggle('low', s <= 60);
+  $('clock').classList.toggle('low', s <= 60);
   if (!s) { flush().then(() => finish(true)); clearInterval(timer); }
 }
 async function ping(left) {
@@ -80,4 +83,11 @@ for (const ev of ['copy', 'cut', 'contextmenu']) document.addEventListener(ev, (
 const timer = setInterval(tick, 500);
 setInterval(() => { if (!done) { ping(false); flush(); } }, 25000);
 addEventListener('online', flush);
+addEventListener('keydown', (e) => {
+  if (done || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog') || e.target.matches('input')) return;
+  const i = 'abcde'.indexOf(e.key.toLowerCase());
+  if (e.key.length === 1 && i >= 0 && i < qs[at].options.length) choose(i);
+  else if (e.key === 'ArrowRight' && at < qs.length - 1) go(at + 1);
+  else if (e.key === 'ArrowLeft' && at > 0) go(at - 1);
+});
 draw(); tick(); state('Answers save as you go.');

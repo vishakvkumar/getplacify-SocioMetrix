@@ -11,7 +11,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use((req, res, next) => {
   res.set({
-    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com https://player.vdocipher.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'",
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com https://player.vdocipher.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'",
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   });

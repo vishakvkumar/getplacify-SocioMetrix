@@ -245,3 +245,15 @@ test('helpers', () => {
   assert.deepEqual(parse('\uFEFFa,b\r\n"x ""y""","1\n2"\r\n'), [{ a: 'x "y"', b: '1\n2' }]);
   assert.match(build([['=1+1', -2]]), /'=1\+1,-2/);
 });
+test('classes can be marked as done and the home page counts them', async () => {
+  await admin('/staff/demo', {});
+  const d = browser(); await login(d, 'student@sociomatrix.test');
+  const k = await one(`SELECT k.id FROM classes k JOIN subjects s ON s.id=k.subject_id JOIN courses c ON c.id=s.course_id WHERE c.name='Demo course' ORDER BY k.id LIMIT 1`);
+  assert.match((await d(`/class/${k.id}`)).text, /Mark as done/);
+  await d(`/class/${k.id}/done`, {});
+  assert.match((await d('/')).text, /1 of 5 classes done/);
+  await d(`/class/${k.id}/done`, {});
+  assert.match((await d('/')).text, /0 of 5 classes done/);
+  assert.match((await d('/class/999999/done', {})).to, /not available/);
+  await admin('/staff/demo/remove', {});
+});
